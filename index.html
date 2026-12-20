@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>3D 六角島嶼導覽首頁編輯器 V5</title>
+  <style>
+    /* ===== CSS 變數與全域樣式 ===== */
+    :root {
+      --panel-bg: rgba(255, 255, 255, 0.88);
+      --panel-border: rgba(255, 255, 255, 0.7);
+      --text-main: #1e293b;
+      --text-sub: #475569;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --danger: #e11d48;
+      --success: #059669;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      color: var(--text-main); background: #38bdf8; user-select: none;
+    }
+
+    #sceneCanvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+    #sceneCanvas:active { cursor: grabbing; }
+
+    /* ===== 頂部浮動工具列 ===== */
+    .top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      flex-wrap: wrap; gap: 8px; pointer-events: none; z-index: 20;
+    }
+    .glass-card {
+      background: var(--panel-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border); border-radius: var(--radius);
+      box-shadow: var(--shadow); pointer-events: auto;
+    }
+    .brand-box { padding: 8px 13px; display: flex; align-items: center; gap: 8px; }
+    .brand-box h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; font-weight: 600; }
+
+    .top-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn-group { display: flex; align-items: center; gap: 3px; padding: 4px; flex-wrap: wrap; }
+
+    button {
+      border: none; border-radius: 8px; padding: 6px 9px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.16s ease; font-family: inherit;
+      color: var(--text-main); background: rgba(255, 255, 255, 0.75); min-height: 33px;
+    }
+    button:hover { background: #ffffff; transform: translateY(-1px); }
+    button.active { background: var(--accent); color: #ffffff; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35); }
+    button.active-green { background: var(--success); color: #ffffff; }
+    button.active-kpop { background: linear-gradient(135deg, #ec4899, #8b5cf6); color: #ffffff; box-shadow: 0 4px 14px rgba(217, 70, 239, 0.45); }
+    button.btn-primary { background: var(--accent); color: #ffffff; }
+    button.btn-primary:hover { background: var(--accent-hover); }
+    button.btn-danger { background: #ffe4e6; color: var(--danger); }
+    button.btn-danger:hover { background: #fecdd3; }
+
+    /* ===== 右側編輯面板 ===== */
+    .editor-panel {
+      position: fixed; top: 112px; right: 12px; bottom: 68px; width: 320px;
+      padding: 13px; overflow-y: auto; z-index: 25; display: flex; flex-direction: column; gap: 11px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .editor-panel.hidden { transform: translateX(350px); opacity: 0; pointer-events: none; }
+
+    .panel-section {
+      background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 11px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .panel-title { font-size: 13px; font-weight: 700; color: #0f172a; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .island-list { display: flex; flex-direction: column; gap: 5px; max-height: 118px; overflow-y: auto; }
+    .island-item {
+      display: flex; justify-content: space-between; align-items: center; padding: 7px 10px;
+      border-radius: 8px; background: rgba(255, 255, 255, 0.9); cursor: pointer; border: 2px solid transparent; font-size: 13px;
+    }
+    .island-item.selected { border-color: var(--accent); background: #e0f2fe; font-weight: 700; }
+
+    .form-row { display: flex; flex-direction: column; gap: 4px; }
+    .form-row label { font-size: 12px; font-weight: 600; color: var(--text-sub); display: flex; justify-content: space-between; }
+    .form-row input[type="text"], .form-row input[type="url"], .form-row select {
+      width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-family: inherit; background: #fff; color: var(--text-main);
+    }
+    .form-row input[type="color"] { width: 100%; height: 32px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
+    .form-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .row-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .helper-text { font-size: 11px; color: #64748b; line-height: 1.45; }
+
+    /* ===== 底部操作列 ===== */
+    .bottom-bar {
+      position: fixed; bottom: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 20; gap: 8px; flex-wrap: wrap;
+    }
+    .hint-box { padding: 7px 12px; font-size: 11px; color: var(--text-sub); }
+    .action-bar { padding: 4px; display: flex; gap: 5px; flex-wrap: wrap; }
+
+    #hoverTooltip {
+      position: fixed; pointer-events: none; padding: 7px 11px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9); color: #fff; font-size: 12px; z-index: 40;
+      opacity: 0; transform: translate(-50%, -120%); transition: opacity 0.15s ease; white-space: nowrap;
+    }
+    #hoverTooltip.show { opacity: 1; }
+
+    #toast {
+      position: fixed; top: 110px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 50; max-width: 92vw; text-align: center;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 780px) {
+      .editor-panel { left: 10px; right: 10px; width: auto; top: auto; bottom: 64px; max-height: 44vh; }
+      .editor-panel.hidden { transform: translateY(120%); }
+      .hint-box { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas" width="1232" height="599" style="cursor: grab;"></canvas>
+
+  <!-- 頂部工具列 -->
+  <header class="top-bar">
+    <div class="glass-card brand-box">
+      <h1 id="siteTitle">六角群島導覽首頁</h1>
+      <span class="brand-badge" id="modeBadge">訪客瀏覽</span>
+      <span class="brand-badge" id="envBadge" style="background:#fef3c7;color:#92400e;">春 · 雨天 · 漲潮</span>
+    </div>
+
+    <div class="top-controls">
+      <!-- 音效 -->
+      <div class="glass-card btn-group">
+        <button id="btnWaveSound" title="開關海浪白噪音">🌊 海浪</button>
+        <button id="btnMusic" title="開關搖滾 K-POP 配樂">🔥 K-POP</button>
+      </div>
+
+      <!-- 日夜 -->
+      <div class="glass-card btn-group">
+        <button id="btnAutoTime" class="active">⏳ 自動</button>
+        <button id="btnDay">☀️</button>
+        <button id="btnDusk">🌇</button>
+        <button id="btnNight">🌙</button>
+      </div>
+
+      <!-- 天氣 -->
+      <div class="glass-card btn-group">
+        <button id="weather_auto" class="active">🌦️ 自動</button>
+        <button id="weather_sunny">☀️ 晴</button>
+        <button id="weather_cloudy">⛅ 雲</button>
+        <button id="weather_overcast">☁️ 陰</button>
+        <button id="weather_rain">🌧️ 雨</button>
+      </div>
+
+      <!-- 四季 -->
+      <div class="glass-card btn-group">
+        <button id="season_auto" class="active">🗓️ 四季</button>
+        <button id="season_spring">🌸 春</button>
+        <button id="season_summer">🌴 夏</button>
+        <button id="season_autumn">🍁 秋</button>
+        <button id="season_winter">❄️ 冬</button>
+      </div>
+
+      <!-- 模式與視角 -->
+      <div class="glass-card btn-group">
+        <button id="btnResetCam">🔄 總覽</button>
+        <button id="btnVisitorMode" class="active">👀 訪客</button>
+        <button id="btnAdminMode">🛠️ 編輯</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 右側編輯面板 -->
+  <aside class="glass-card editor-panel hidden" id="editorPanel">
+    <div class="panel-section">
+      <div class="panel-title">
+        <span>🏝️ 島嶼清單（點擊 Fly-to）</span>
+        <button id="btnAddIsland" class="btn-primary" style="padding:3px 9px;font-size:12px;min-height:28px;">＋ 新增</button>
+      </div>
+      <div class="island-list" id="islandList"><div class="island-item selected">骰子樂</div><div class="island-item">大老ㄦ</div><div class="island-item">明星三缺一</div><div class="island-item">拉霸機</div><div class="island-item">剪刀石頭布</div></div>
+    </div>
+
+    <div class="panel-section" id="selectedEditor">
+      <div class="panel-title">
+        <span>⚙️ 島嶼與建築設定</span>
+        <button id="btnDeleteIsland" class="btn-danger" style="padding:3px 8px;font-size:12px;min-height:28px;">刪除</button>
+      </div>
+      <div class="form-row"><label>島嶼名稱</label><input type="text" id="inpName"></div>
+      <div class="form-row"><label>連結網址 (URL)</label><input type="url" id="inpUrl"></div>
+      <div class="row-2col">
+        <div class="form-row"><label>X 位置 <span id="valX">-160</span></label><input type="range" id="inpX" min="-360" max="360" step="10"></div>
+        <div class="form-row"><label>Z 位置 <span id="valZ">-60</span></label><input type="range" id="inpZ" min="-280" max="280" step="10"></div>
+      </div>
+      <div class="row-2col">
+        <div class="form-row"><label>島嶼大小 <span id="valSize">1.15</span></label><input type="range" id="inpSize" min="0.7" max="1.6" step="0.05"></div>
+        <div class="form-row">
+          <label>草地配色</label>
+          <select id="inpColor">
+            <option value="#4ade80">翠綠草原</option><option value="#2dd4bf">薄荷青苔</option>
+            <option value="#facc15">暖陽沙丘</option><option value="#fb923c">秋楓大地</option><option value="#a78bfa">夢幻紫島</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2col">
+        <div class="form-row"><label>建築造型</label><select id="inpBuilding"><option value="lighthouse">燈塔</option><option value="castle">城堡</option><option value="cabin">小屋</option><option value="tower">塔樓</option><option value="windmill">風車</option><option value="pyramid">金字塔</option><option value="glass">玻璃館</option><option value="casino_table_hall">賭場牌桌大廳</option><option value="vip_chip_tower">VIP 籌碼塔</option></select></div>
+        <div class="form-row"><label>建築顏色</label><input type="color" id="inpBColor" value="#38bdf8"></div>
+      </div>
+      <div class="row-2col">
+        <div class="form-row"><label>建築方向 <span id="valRot">30°</span></label><input type="range" id="inpRot" min="0" max="360" step="15"></div>
+        <div class="form-row"><label>自然景觀數 <span id="valTrees">3</span></label><input type="range" id="inpTrees" min="0" max="6" step="1"></div>
+      </div>
+      <div class="row-2col">
+        <div class="form-row"><label>自然景觀樣式</label><select id="inpNature"><option value="pine">圓樹</option><option value="rock">礁石</option><option value="sakura">粉嫩櫻花樹</option><option value="neon_palm">霓虹棕櫚樹</option></select></div>
+        <div class="form-row"><label>建築偏移 X <span id="valBX">0</span></label><input type="range" id="inpBX" min="-26" max="26" step="2"></div>
+      </div>
+      <div class="form-row"><label>建築偏移 Z <span id="valBZ">0</span></label><input type="range" id="inpBZ" min="-26" max="26" step="2"></div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title"><span>🧩 自訂物件擴充包</span></div>
+      <div class="helper-text">可匯入自訂 3D 積木建築或自然景觀 JSON 擴充選單。</div>
+      <div class="row-2col">
+        <button id="btnDownloadSampleAsset" style="font-size:12px;">📥 下載範本</button>
+        <button id="btnImportAsset" class="btn-primary" style="font-size:12px;">➕ 匯入物件包</button>
+      </div>
+      <input type="file" id="fileImportAsset" accept=".json" style="display:none">
+    </div>
+  </aside>
+
+  <!-- 底部操作列 -->
+  <footer class="bottom-bar">
+    <div class="glass-card hint-box">🖱️ 拖曳旋轉 · 雙指縮放 · 動態漲退潮＋礁石航標燈塔＋14 艘艦隊</div>
+    <div class="glass-card action-bar">
+      <button id="btnExportJSON">💾 匯出設定</button>
+      <button id="btnImportJSON">📂 匯入設定</button>
+      <button id="btnExportHTML" class="btn-primary">🚀 匯出獨立訪客網頁</button>
+      <input type="file" id="fileImport" accept=".json" style="display:none">
+    </div>
+  </footer>
+
+  <div id="hoverTooltip"></div>
+  <div id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "hex_island_3d_editor_v5";
+
+    const DEFAULT_DATA = {"title":"六角群島導覽首頁","customBuildings":[{"id":"casino_table_hall","name":"賭場牌桌大廳","parts":[{"x":0,"y":0,"z":0,"w":42,"h":8,"d":32,"color":"#78350f"},{"x":0,"y":8,"z":0,"w":36,"h":6,"d":26,"color":"#059669"},{"x":-15,"y":14,"z":-6,"w":6,"h":10,"d":6,"color":"#ef4444"},{"x":15,"y":14,"z":6,"w":6,"h":10,"d":6,"color":"#f59e0b"},{"x":0,"y":14,"z":-10,"w":28,"h":14,"d":5,"color":"#1e293b"},{"x":0,"y":28,"z":-10,"w":32,"h":5,"d":6,"color":"#ec4899"}]},{"id":"vip_chip_tower","name":"VIP 籌碼塔","parts":[{"x":0,"y":0,"z":0,"w":30,"h":8,"d":30,"color":"#1e293b"},{"x":0,"y":8,"z":0,"w":24,"h":7,"d":24,"color":"#dc2626"},{"x":0,"y":15,"z":0,"w":22,"h":7,"d":22,"color":"#f8fafc"},{"x":0,"y":22,"z":0,"w":20,"h":7,"d":20,"color":"#2563eb"},{"x":0,"y":29,"z":0,"w":18,"h":7,"d":18,"color":"#d97706"},{"x":0,"y":36,"z":0,"w":14,"h":8,"d":14,"color":"#fbbf24"}]}],"customNatures":[{"id":"sakura","name":"粉嫩櫻花樹","trunkColor":"#6b4423","crownColor":"#f9a8d4"},{"id":"neon_palm","name":"霓虹棕櫚樹","trunkColor":"#5c4033","crownColor":"#10b981"}],"islands":[{"id":"isl_1","name":"骰子樂","url":"dice_fun_table.html","x":-160,"z":-60,"size":1.15,"color":"#4ade80","building":"glass","bColor":"#38bdf8","nature":"pine","bRot":30,"bx":0,"bz":0,"trees":3},{"id":"isl_2","name":"大老ㄦ","url":"big_two_table.html","x":0,"z":0,"size":1.3,"color":"#2dd4bf","building":"lighthouse","bColor":"#ef4444","nature":"sakura","bRot":0,"bx":-4,"bz":-4,"trees":4},{"id":"isl_3","name":"明星三缺一","url":"taiwan_16_mahjong.html","x":165,"z":-35,"size":1.05,"color":"#facc15","building":"casino_table_hall","bColor":"#fef3c7","nature":"pine","bRot":120,"bx":4,"bz":2,"trees":3},{"id":"isl_4","name":"拉霸機","url":"lucky_slot_machine.html","x":35,"z":155,"size":1.1,"color":"#fb923c","building":"vip_chip_tower","bColor":"#f59e0b","nature":"rock","bRot":45,"bx":0,"bz":0,"trees":2},{"id":"isl_5","name":"剪刀石頭布","url":"rock_paper_scissors_arena.html","x":-175,"z":145,"size":1.1,"color":"#fb923c","building":"pyramid","bColor":"#f59e0b","nature":"rock","bRot":45,"bx":0,"bz":0,"trees":2}]};
+
+    // 海上礁石與航標燈塔固定配置
+    const SEA_REEFS = [
+      { x: -245, z: 85, s: 1.2, hasBeacon: true },
+      { x: 255, z: 110, s: 1.0, hasBeacon: false },
+      { x: -95, z: -210, s: 0.95, hasBeacon: false },
+      { x: 235, z: -175, s: 1.25, hasBeacon: true },
+      { x: -290, z: -135, s: 0.85, hasBeacon: false }
+    ];
+
+    // 14 艘巡航艦隊（6 帆船 + 4 輪船 + 4 軍艦）
+    const FLEET = [
+      ...Array.from({ length: 6 }, (_, i) => ({ type: "sailboat", rx: 225 + (i % 3) * 42, rz: 175 + (i % 2) * 48, speed: (0.00028 + i * 0.00004) * (i % 2 === 0 ? 1 : -1), phase: (Math.PI * 2 / 6) * i, scale: 0.9 + (i % 2) * 0.15 })),
+      ...Array.from({ length: 4 }, (_, i) => ({ type: "cruiser", rx: 290 + i * 28, rz: 235 + (i % 2) * 35, speed: (0.00018 + i * 0.000025) * (i % 2 === 0 ? 1 : -1), phase: (Math.PI * 2 / 4) * i + 0.5, scale: 1.05 })),
+      ...Array.from({ length: 4 }, (_, i) => ({ type: "warship", rx: 335 + (i % 2) * 45, rz: 270 + i * 22, speed: (0.00022 + i * 0.00003) * (i % 2 === 0 ? -1 : 1), phase: (Math.PI * 2 / 4) * i + 1.1, scale: 1.1 }))
+    ];
+
+    // 天氣與四季粒子
+    const PARTICLES = Array.from({ length: 85 }, (_, i) => ({
+      x: Math.random(), y: Math.random(), speed: 0.5 + Math.random() * 0.9, size: 1.5 + Math.random() * 2.5, drift: (Math.random() - 0.5) * 0.3
+    }));
+
+    let appData = loadData();
+    let isAdminMode = false;
+    let selectedId = appData.islands[0]?.id || null;
+
+    let autoTime = true, timeOfDay = 0.18;
+    let weatherMode = "auto", weatherVal = 0.0; // 0=晴, 1=雲, 2=陰, 3=雨
+    let seasonMode = "auto", seasonVal = 0.0; // 0=春, 1=夏, 2=秋, 3=冬
+
+    const camera = { yaw: 0.62, pitch: 0.55, zoom: 0.9, targetX: 0, targetZ: 0 };
+    const camGoal = { active: false, yaw: 0.62, pitch: 0.55, zoom: 0.9, targetX: 0, targetZ: 0 };
+    let isDragging = false, lastMouse = { x: 0, y: 0 }, dragDistance = 0, pinchStartDist = null, pinchStartZoom = 1;
+
+    const canvas = document.getElementById("sceneCanvas");
+    const ctx = canvas.getContext("2d");
+    let islandHitRegions = [];
+
+    // ===== Web Audio API 音效 =====
+    let audioCtx = null, waveGain = null, waveOn = false, musicOn = false, musicTimer = null, beatStep = 0;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function toggleWaveSound() {
+      ensureAudio(); waveOn = !waveOn;
+      document.getElementById("btnWaveSound").classList.toggle("active-green", waveOn);
+      if (waveOn) {
+        if (!waveGain) {
+          const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+          const d = buf.getChannelData(0); let last = 0;
+          for (let i = 0; i < d.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 2.4; }
+          const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+          const filter = audioCtx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 380;
+          const lfo = audioCtx.createOscillator(); const lfoG = audioCtx.createGain(); lfo.frequency.value = 0.14; lfoG.gain.value = 180;
+          lfo.connect(lfoG); lfoG.connect(filter.frequency); lfo.start();
+          waveGain = audioCtx.createGain(); waveGain.gain.value = 0;
+          src.connect(filter); filter.connect(waveGain); waveGain.connect(audioCtx.destination); src.start();
+        }
+        waveGain.gain.setTargetAtTime(0.2, audioCtx.currentTime, 0.3);
+        showToast("已開啟海浪白噪音 🌊");
+      } else if (waveGain) { waveGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.25); showToast("已關閉海浪聲"); }
+    }
+    const bassSeq = [110, 110, 110, 110, 87.31, 87.31, 130.81, 98.0];
+    const leadSeq = [440, 0, 523.25, 440, 659.25, 0, 587.33, 523.25, 440, 0, 392.0, 440, 523.25, 587.33, 659.25, 0];
+    function toggleMusic() {
+      ensureAudio(); musicOn = !musicOn;
+      document.getElementById("btnMusic").classList.toggle("active-kpop", musicOn);
+      if (musicOn) {
+        showToast("🔥 已開啟搖滾 K-POP 節奏");
+        musicTimer = setInterval(() => {
+          const t = audioCtx.currentTime;
+          const k = audioCtx.createOscillator(), kg = audioCtx.createGain();
+          if (beatStep % 2 === 0) {
+            k.frequency.setValueAtTime(145, t); k.frequency.exponentialRampToValueAtTime(38, t + 0.14);
+            kg.gain.setValueAtTime(0.28, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+            k.connect(kg); kg.connect(audioCtx.destination); k.start(t); k.stop(t + 0.2);
+          }
+          const b = audioCtx.createOscillator(), bf = audioCtx.createBiquadFilter(), bg = audioCtx.createGain();
+          b.type = "sawtooth"; b.frequency.setValueAtTime(bassSeq[Math.floor(beatStep / 2) % bassSeq.length], t);
+          bf.type = "lowpass"; bf.frequency.setValueAtTime(420, t);
+          bg.gain.setValueAtTime(0.09, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+          b.connect(bf); bf.connect(bg); bg.connect(audioCtx.destination); b.start(t); b.stop(t + 0.22);
+          const lf = leadSeq[beatStep % leadSeq.length];
+          if (lf) {
+            const l = audioCtx.createOscillator(), lg = audioCtx.createGain();
+            l.type = "square"; l.frequency.setValueAtTime(lf, t);
+            lg.gain.setValueAtTime(0.04, t); lg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+            l.connect(lg); lg.connect(audioCtx.destination); l.start(t); l.stop(t + 0.18);
+          }
+          beatStep++;
+        }, 234);
+      } else { clearInterval(musicTimer); showToast("已關閉配樂"); }
+    }
+    document.getElementById("btnWaveSound").onclick = toggleWaveSound;
+    document.getElementById("btnMusic").onclick = toggleMusic;
+
+    // ===== 資料與色彩工具 =====
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p && Array.isArray(p.islands)) {
+            p.customBuildings = p.customBuildings || [];
+            p.customNatures = p.customNatures || [];
+            return p;
+          }
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+    function saveData() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) {} }
+    function showToast(msg) {
+      const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show");
+      clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+    function hexToRgb(hex) { const c = (hex || "#38bdf8").replace("#", ""); const n = parseInt(c, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function lerpColor(c1, c2, t) { return `rgb(${Math.round(lerp(c1[0], c2[0], t))},${Math.round(lerp(c1[1], c2[1], t))},${Math.round(lerp(c1[2], c2[2], t))})`; }
+    function shadeHex(hex, f) { const [r, g, b] = hexToRgb(hex); return `rgb(${Math.min(255, Math.max(0, Math.round(r * f)))},${Math.min(255, Math.max(0, Math.round(g * f)))},${Math.min(255, Math.max(0, Math.round(b * f)))})`; }
+
+    function getSeasonTint(s) {
+      // 0春 1夏 2秋 3冬
+      const palettes = [
+        { grass: [74, 222, 128], tree: [52, 211, 153], particle: "rgba(251,207,232,0.85)", label: "春" },
+        { grass: [22, 163, 74],  tree: [21, 128, 61],  particle: null, label: "夏" },
+        { grass: [234, 179, 8],  tree: [234, 88, 12],  particle: "rgba(251,146,60,0.9)", label: "秋" },
+        { grass: [226, 232, 240],tree: [186, 230, 253],particle: "rgba(255,255,255,0.92)", label: "冬" }
+      ];
+      const idx = Math.floor(s) % 4, nxt = (idx + 1) % 4, k = s - Math.floor(s);
+      const a = palettes[idx], b = palettes[nxt];
+      return {
+        grass: lerpColor(a.grass, b.grass, k),
+        tree: lerpColor(a.tree, b.tree, k),
+        particle: idx === 1 ? null : a.particle,
+        label: a.label
+      };
+    }
+
+    function getTheme(t, w) {
+      const day = { skyTop: [56, 189, 248], skyBot: [186, 230, 253], sea: [14, 165, 233], wave: [186, 230, 253], light: 1.0, glow: 0.0 };
+      const dusk = { skyTop: [124, 58, 237], skyBot: [251, 146, 60], sea: [55, 48, 163], wave: [253, 186, 116], light: 0.78, glow: 0.55 };
+      const night = { skyTop: [15, 23, 42], skyBot: [30, 58, 138], sea: [15, 23, 60], wave: [56, 189, 248], light: 0.56, glow: 1.0 };
+      let a, b, k;
+      if (t < 0.45) { a = day; b = dusk; k = t / 0.45; }
+      else if (t < 0.75) { a = dusk; b = night; k = (t - 0.45) / 0.30; }
+      else { a = night; b = day; k = (t - 0.75) / 0.25; }
+
+      // 天氣壓暗與霧化
+      const wDark = w >= 2 ? 0.65 : (w >= 1 ? 0.85 : 1.0);
+      return {
+        skyTop: lerpColor(a.skyTop, b.skyTop, k),
+        skyBot: lerpColor(a.skyBot, b.skyBot, k),
+        sea: lerpColor(a.sea, b.sea, k),
+        wave: lerpColor(a.wave, b.wave, k),
+        light: lerp(a.light, b.light, k) * wDark,
+        glow: lerp(a.glow, b.glow, k),
+        wDark
+      };
+    }
+
+    // ===== 3D 投影與繪圖 =====
+    function project(x, y, z) {
+      const tx = x - camera.targetX, tz = z - camera.targetZ;
+      const cosY = Math.cos(camera.yaw), sinY = Math.sin(camera.yaw);
+      const rx = tx * cosY - tz * sinY, rz = tx * sinY + tz * cosY;
+      const cosP = Math.cos(camera.pitch), sinP = Math.sin(camera.pitch);
+      const ry = y * cosP - rz * sinP, depth = y * sinP + rz * cosP;
+      const scale = (720 / (720 + depth + 420)) * camera.zoom;
+      return { sx: canvas.width / 2 + rx * scale, sy: canvas.height / 2 - ry * scale + 30, scale, depth };
+    }
+    function drawPoly(pts, fill, stroke = null, lw = 1) {
+      if (pts.length < 3) return;
+      ctx.beginPath(); ctx.moveTo(pts[0].sx, pts[0].sy);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    }
+    function drawHexPrism(cx, cy, cz, radius, height, topColor, sideHex, light, glow = false) {
+      const topPts = [], botPts = [];
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i;
+        topPts.push(project(cx + Math.cos(ang) * radius, cy + height, cz + Math.sin(ang) * radius));
+        botPts.push(project(cx + Math.cos(ang) * radius, cy, cz + Math.sin(ang) * radius));
+      }
+      const faces = [];
+      for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; faces.push({ i, j, d: (topPts[i].depth + topPts[j].depth + botPts[i].depth + botPts[j].depth) / 4 }); }
+      faces.sort((a, b) => b.d - a.d);
+      faces.forEach((f, idx) => drawPoly([topPts[f.i], topPts[f.j], botPts[f.j], botPts[f.i]], shadeHex(sideHex, (0.58 + (idx % 3) * 0.12) * light)));
+      drawPoly(topPts, topColor, glow ? "rgba(125,211,252,0.8)" : "rgba(255,255,255,0.22)", glow ? 2.2 : 1);
+    }
+    function drawBox(cx, cy, cz, w, h, d, rotRad, colorHex, light, glowWin = 0) {
+      const hw = w / 2, hd = d / 2, cosR = Math.cos(rotRad), sinR = Math.sin(rotRad);
+      const local = [[-hw,0,-hd],[hw,0,-hd],[hw,0,hd],[-hw,0,hd],[-hw,h,-hd],[hw,h,-hd],[hw,h,hd],[-hw,h,hd]];
+      const p = local.map(([lx, ly, lz]) => project(cx + lx * cosR - lz * sinR, cy + ly, cz + lx * sinR + lz * cosR));
+      const faces = [{ idx:[0,1,5,4],s:0.72},{idx:[1,2,6,5],s:0.86},{idx:[2,3,7,6],s:0.65},{idx:[3,0,4,7],s:0.78},{idx:[4,5,6,7],s:1.02}];
+      faces.forEach(f => f.depth = f.idx.reduce((a, k) => a + p[k].depth, 0) / 4);
+      faces.sort((a, b) => b.depth - a.depth);
+      faces.forEach(f => drawPoly(f.idx.map(k => p[k]), shadeHex(colorHex, f.s * light)));
+      if (glowWin > 0.25) {
+        const wp = project(cx, cy + h * 0.6, cz);
+        ctx.save(); ctx.fillStyle = `rgba(253,224,71,${glowWin * 0.9})`; ctx.shadowColor = "#fde047"; ctx.shadowBlur = 12 * glowWin;
+        ctx.beginPath(); ctx.arc(wp.sx, wp.sy, 3.8 * wp.scale, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+    }
+    function drawTree(x, y, z, scale, light, natureId, seasonTreeColor) {
+      let trunkColor = "#78350f", crownColor = seasonTreeColor;
+      const custom = appData.customNatures.find(n => n.id === natureId);
+      if (custom) { trunkColor = custom.trunkColor || trunkColor; crownColor = custom.crownColor || crownColor; }
+      else if (natureId === "rock") {
+        const rp = project(x, y + 6 * scale, z);
+        ctx.fillStyle = shadeHex("#94a3b8", light); ctx.beginPath(); ctx.arc(rp.sx, rp.sy, 8.5 * rp.scale * scale, 0, Math.PI * 2); ctx.fill(); return;
+      }
+      const tb = project(x, y, z), tt = project(x, y + 12 * scale, z);
+      ctx.strokeStyle = shadeHex(trunkColor, light); ctx.lineWidth = Math.max(1.5, 4 * tb.scale * scale);
+      ctx.beginPath(); ctx.moveTo(tb.sx, tb.sy); ctx.lineTo(tt.sx, tt.sy); ctx.stroke();
+      const c = project(x, y + 20 * scale, z);
+      ctx.fillStyle = crownColor; ctx.beginPath(); ctx.arc(c.sx, c.sy, 9.5 * c.scale * scale, 0, Math.PI * 2); ctx.fill();
+    }
+    function drawBuilding(isl, topY, light, glow, now) {
+      const bx = isl.x + (isl.bx || 0) * isl.size, bz = isl.z + (isl.bz || 0) * isl.size;
+      const rot = ((isl.bRot || 0) * Math.PI) / 180, s = isl.size, c = isl.bColor || "#38bdf8";
+      const customB = appData.customBuildings.find(b => b.id === isl.building);
+      if (customB && Array.isArray(customB.parts)) {
+        const cosR = Math.cos(rot), sinR = Math.sin(rot);
+        customB.parts.forEach(part => drawBox(bx + (part.x || 0) * cosR * s - (part.z || 0) * sinR * s, topY + (part.y || 0) * s, bz + (part.x || 0) * sinR * s + (part.z || 0) * cosR * s, part.w * s, part.h * s, part.d * s, rot, part.color || c, light, glow * 0.6));
+        return;
+      }
+      if (isl.building === "lighthouse") {
+        drawBox(bx, topY, bz, 22*s, 28*s, 22*s, rot, "#f8fafc", light, glow);
+        drawBox(bx, topY+28*s, bz, 16*s, 22*s, 16*s, rot, c, light, glow);
+        drawBox(bx, topY+50*s, bz, 14*s, 10*s, 14*s, rot, "#fde047", Math.max(light, 0.9), 1);
+      } else if (isl.building === "castle") {
+        drawBox(bx, topY, bz, 36*s, 24*s, 30*s, rot, c, light, glow);
+        drawBox(bx-12*s, topY+24*s, bz-8*s, 12*s, 22*s, 12*s, rot, "#94a3b8", light, glow);
+        drawBox(bx+12*s, topY+24*s, bz+8*s, 12*s, 22*s, 12*s, rot, "#64748b", light, glow);
+      } else if (isl.building === "windmill") {
+        drawBox(bx, topY, bz, 20*s, 36*s, 20*s, rot, c, light, glow);
+        drawBox(bx, topY+36*s, bz, 24*s, 10*s, 24*s, rot, "#92400e", light, 0);
+        const hub = project(bx, topY+28*s, bz+12*s);
+        ctx.save(); ctx.translate(hub.sx, hub.sy); ctx.rotate(now * 0.0022);
+        ctx.fillStyle = shadeHex("#f8fafc", Math.max(0.8, light));
+        ctx.fillRect(-20*hub.scale*s, -3*hub.scale*s, 40*hub.scale*s, 6*hub.scale*s);
+        ctx.fillRect(-3*hub.scale*s, -20*hub.scale*s, 6*hub.scale*s, 40*hub.scale*s); ctx.restore();
+      } else if (isl.building === "pyramid") {
+        drawBox(bx, topY, bz, 40*s, 13*s, 40*s, rot, c, light, 0);
+        drawBox(bx, topY+13*s, bz, 28*s, 13*s, 28*s, rot, c, light, glow*0.5);
+        drawBox(bx, topY+26*s, bz, 16*s, 13*s, 16*s, rot, "#fde047", Math.max(light, 0.85), glow);
+      } else if (isl.building === "glass") {
+        drawBox(bx, topY, bz, 36*s, 28*s, 26*s, rot, c, Math.min(1.15, light+0.15), glow);
+        drawBox(bx, topY+28*s, bz, 30*s, 18*s, 20*s, rot, "#e0f2fe", Math.min(1.2, light+0.25), 1);
+      } else {
+        drawBox(bx, topY, bz, 30*s, 20*s, 24*s, rot, c, light, glow);
+        drawBox(bx, topY+20*s, bz, 34*s, 9*s, 28*s, rot, "#78350f", light, 0);
+      }
+    }
+
+    // 海上礁石與航標燈塔
+    function drawReefsAndBeacons(tideY, theme, now) {
+      SEA_REEFS.forEach((r, idx) => {
+        drawHexPrism(r.x, tideY - 4, r.z, 18 * r.s, 14 * r.s, shadeHex("#64748b", theme.light), "#475569", theme.light, false);
+        if (r.hasBeacon) {
+          drawBox(r.x, tideY + 10 * r.s, r.z, 8 * r.s, 26 * r.s, 8 * r.s, 0, "#f8fafc", theme.light, 0);
+          const blink = 0.5 + 0.5 * Math.sin(now * 0.006 + idx);
+          const lp = project(r.x, tideY + 38 * r.s, r.z);
+          ctx.save(); ctx.fillStyle = `rgba(251,191,36,${0.4 + blink * 0.6})`; ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 16 * blink;
+          ctx.beginPath(); ctx.arc(lp.sx, lp.sy, 5 * lp.scale, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+      });
+    }
+
+    function drawShip(ship, tideY, now, theme) {
+      const ang = now * ship.speed + ship.phase;
+      const sx = Math.cos(ang) * ship.rx, sz = Math.sin(ang) * ship.rz;
+      const bob = tideY + Math.sin(now * 0.0038 + ship.phase) * 2.5, rot = -ang + Math.PI / 2, k = ship.scale;
+      if (ship.type === "sailboat") {
+        drawBox(sx, bob, sz, 11*k, 6*k, 20*k, rot, "#b45309", theme.light, theme.glow*0.5);
+        const mBot = project(sx, bob+6*k, sz), mTop = project(sx, bob+26*k, sz), edge = project(sx+Math.cos(rot)*11*k, bob+10*k, sz+Math.sin(rot)*11*k);
+        ctx.beginPath(); ctx.moveTo(mBot.sx, mBot.sy); ctx.lineTo(mTop.sx, mTop.sy); ctx.lineTo(edge.sx, edge.sy); ctx.closePath();
+        ctx.fillStyle = shadeHex("#ffffff", Math.max(0.75, theme.light)); ctx.fill();
+      } else if (ship.type === "cruiser") {
+        drawBox(sx, bob, sz, 16*k, 10*k, 38*k, rot, "#f8fafc", theme.light, theme.glow);
+        drawBox(sx, bob+10*k, sz, 12*k, 8*k, 22*k, rot, "#0ea5e9", theme.light, 1);
+        drawBox(sx, bob+18*k, sz-4*k, 5*k, 8*k, 5*k, rot, "#ef4444", theme.light, 0);
+        drawBox(sx, bob+18*k, sz+5*k, 5*k, 8*k, 5*k, rot, "#ef4444", theme.light, 0);
+      } else {
+        drawBox(sx, bob, sz, 14*k, 9*k, 42*k, rot, "#475569", theme.light, 0);
+        drawBox(sx, bob+9*k, sz, 10*k, 12*k, 14*k, rot, "#64748b", theme.light, theme.glow*0.4);
+        drawBox(sx, bob+21*k, sz, 4*k, 7*k, 4*k, rot, "#cbd5e1", theme.light, 1);
+      }
+    }
+
+    function drawCloudsAndWeather(now, w) {
+      // 雲朵（雲天/陰天/雨天較多）
+      const cloudCount = w >= 2 ? 12 : (w >= 1 ? 8 : 4);
+      ctx.save();
+      ctx.fillStyle = w >= 2 ? "rgba(100,116,139,0.55)" : "rgba(255,255,255,0.45)";
+      for (let i = 0; i < cloudCount; i++) {
+        const cx = ((i * 210 + now * 0.025) % (canvas.width + 220)) - 110;
+        const cy = 65 + (i % 3) * 32;
+        ctx.beginPath(); ctx.ellipse(cx, cy, 56, 18, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // 雨滴
+      if (w >= 2.5) {
+        ctx.save(); ctx.strokeStyle = "rgba(186,230,253,0.65)"; ctx.lineWidth = 1.4;
+        PARTICLES.forEach(p => {
+          const rx = ((p.x * canvas.width + now * 0.12) % canvas.width);
+          const ry = ((p.y * canvas.height + now * 0.65 * p.speed) % canvas.height);
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 14); ctx.stroke();
+        });
+        ctx.restore();
+      }
+    }
+
+    // ===== 主渲染 =====
+    function render(now) {
+      if (autoTime) timeOfDay = (timeOfDay + 0.00035) % 1;
+      if (seasonMode === "auto") seasonVal = (seasonVal + 0.00012) % 4;
+      const targetW = weatherMode === "auto" ? ((Math.sin(now * 0.00015) + 1) * 1.6) : ({ sunny: 0, cloudy: 1.2, overcast: 2.1, rain: 3 }[weatherMode] ?? 0);
+      weatherVal = lerp(weatherVal, targetW, 0.02);
+
+      if (camGoal.active) {
+        camera.targetX = lerp(camera.targetX, camGoal.targetX, 0.09); camera.targetZ = lerp(camera.targetZ, camGoal.targetZ, 0.09); camera.zoom = lerp(camera.zoom, camGoal.zoom, 0.09);
+        if (Math.hypot(camera.targetX - camGoal.targetX, camera.targetZ - camGoal.targetZ) < 0.8 && Math.abs(camera.zoom - camGoal.zoom) < 0.01) camGoal.active = false;
+      }
+
+      // 潮汐週期（漲潮 / 退潮）
+      const tideCycle = Math.sin(now * 0.00045);
+      const tideY = tideCycle * 9;
+      const tideLabel = tideCycle > 0.35 ? "漲潮" : (tideCycle < -0.35 ? "退潮" : "中潮");
+
+      const theme = getTheme(timeOfDay, weatherVal);
+      const season = getSeasonTint(seasonVal);
+      const wLabel = weatherVal >= 2.5 ? "雨天" : (weatherVal >= 1.7 ? "陰天" : (weatherVal >= 0.8 ? "雲天" : "晴天"));
+      document.getElementById("envBadge").textContent = `${season.label} · ${wLabel} · ${tideLabel}`;
+
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, theme.skyTop); grad.addColorStop(0.55, theme.skyBot); grad.addColorStop(1, theme.sea);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (theme.glow > 0.35 && weatherVal < 1.8) {
+        ctx.fillStyle = `rgba(255,255,255,${(theme.glow - 0.35) * 1.1})`;
+        for (let i = 0; i < 45; i++) { ctx.beginPath(); ctx.arc((i * 197.3) % canvas.width, (i * 93.7) % (canvas.height * 0.42), (i % 2) + 1, 0, Math.PI * 2); ctx.fill(); }
+      }
+
+      drawCloudsAndWeather(now, weatherVal);
+
+      // 海浪波紋與潮位線
+      ctx.strokeStyle = theme.wave; ctx.globalAlpha = 0.2; ctx.lineWidth = 1.6;
+      const waveAmp = 7 + (weatherVal >= 2.5 ? 6 : 0);
+      for (let gx = -460; gx <= 460; gx += 70) {
+        const p1 = project(gx, tideY + Math.sin(now * 0.0015 + gx) * waveAmp, -420);
+        const p2 = project(gx, tideY + Math.cos(now * 0.0015 + gx) * waveAmp, 420);
+        ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // 虛線航道
+      if (appData.islands.length >= 2) {
+        ctx.save(); ctx.strokeStyle = theme.glow > 0.5 ? "rgba(125,211,252,0.55)" : "rgba(255,255,255,0.48)";
+        ctx.lineWidth = 2; ctx.setLineDash([7, 7]);
+        for (let i = 0; i < appData.islands.length - 1; i++) {
+          const a = project(appData.islands[i].x, tideY + 2, appData.islands[i].z);
+          const b = project(appData.islands[i + 1].x, tideY + 2, appData.islands[i + 1].z);
+          ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      drawReefsAndBeacons(tideY, theme, now);
+      FLEET.forEach(ship => drawShip(ship, tideY, now, theme));
+
+      const sorted = [...appData.islands].sort((a, b) => project(b.x, 0, b.z).depth - project(a.x, 0, a.z).depth);
+      islandHitRegions = [];
+
+      sorted.forEach(isl => {
+        const bob = tideY + Math.sin(now * 0.002 + isl.x * 0.02) * 2.5;
+        const radius = 56 * isl.size, height = 22 * isl.size;
+        const isSelected = isAdminMode && isl.id === selectedId;
+
+        drawHexPrism(isl.x, bob - 8, isl.z, radius * 0.96, 12, "#92400e", "#78350f", theme.light, false);
+        const topCol = season.label === "冬" ? shadeHex("#f1f5f9", theme.light) : shadeHex(isl.color, theme.light);
+        drawHexPrism(isl.x, bob + 4, isl.z, radius, height, topCol, "#a16207", theme.light, isSelected || theme.glow > 0.65);
+
+        const cp = project(isl.x, bob + height + 10, isl.z);
+        islandHitRegions.push({ island: isl, cx: cp.sx, cy: cp.sy, r: radius * cp.scale * 0.95 });
+
+        const treeCount = isl.trees ?? 3;
+        for (let t = 0; t < treeCount; t++) {
+          const ang = (Math.PI * 2 / Math.max(1, treeCount)) * t + 0.4;
+          drawTree(isl.x + Math.cos(ang) * radius * 0.58, bob + height + 4, isl.z + Math.sin(ang) * radius * 0.58, isl.size * 0.85, theme.light, isl.nature || "pine", season.tree);
+        }
+        drawBuilding(isl, bob + height + 4, theme.light, theme.glow, now);
+
+        const lp = project(isl.x, bob + height + 72 * isl.size, isl.z);
+        ctx.font = "bold 13px 'Microsoft JhengHei', sans-serif"; ctx.textAlign = "center";
+        const tw = ctx.measureText(isl.name).width;
+        ctx.fillStyle = isSelected ? "rgba(2,132,199,0.92)" : "rgba(15,23,42,0.72)";
+        ctx.beginPath(); ctx.roundRect(lp.sx - tw/2 - 10, lp.sy - 12, tw + 20, 24, 999); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.fillText(isl.name, lp.sx, lp.sy + 4);
+      });
+
+      // 四季飄落粒子（春花瓣／秋楓葉／冬雪花）
+      if (season.particle && weatherVal < 2.5) {
+        ctx.save(); ctx.fillStyle = season.particle;
+        PARTICLES.slice(0, 45).forEach(p => {
+          const px = (p.x * canvas.width + Math.sin(now * 0.001 + p.y * 10) * 28 + canvas.width) % canvas.width;
+          const py = (p.y * canvas.height + now * 0.06 * p.speed) % canvas.height;
+          ctx.beginPath(); ctx.arc(px, py, p.size, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // ===== 互動、天氣／四季按鈕與編輯綁定 =====
+    function flyToIsland(isl) { if (isl) { camGoal.targetX = isl.x; camGoal.targetZ = isl.z; camGoal.zoom = 1.48; camGoal.active = true; } }
+    function resetCamera() { camGoal.targetX = 0; camGoal.targetZ = 0; camGoal.zoom = 0.9; camGoal.active = true; }
+    document.getElementById("btnResetCam").onclick = resetCamera;
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener("resize", resize); resize();
+
+    canvas.addEventListener("pointerdown", e => { isDragging = true; camGoal.active = false; dragDistance = 0; lastMouse = { x: e.clientX, y: e.clientY }; });
+    window.addEventListener("pointermove", e => {
+      if (isDragging) {
+        const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
+        dragDistance += Math.abs(dx) + Math.abs(dy);
+        camera.yaw += dx * 0.006; camera.pitch = Math.max(0.28, Math.min(1.15, camera.pitch + dy * 0.005));
+        lastMouse = { x: e.clientX, y: e.clientY }; return;
+      }
+      const hit = findHitIsland(e.clientX, e.clientY); const tip = document.getElementById("hoverTooltip");
+      if (hit) { canvas.style.cursor = "pointer"; tip.textContent = isAdminMode ? `點擊聚焦編輯：${hit.name}` : `點擊前往：${hit.name}`; tip.style.left = `${e.clientX}px`; tip.style.top = `${e.clientY}px`; tip.classList.add("show"); }
+      else { canvas.style.cursor = "grab"; tip.classList.remove("show"); }
+    });
+    window.addEventListener("pointerup", e => {
+      if (!isDragging) return; isDragging = false;
+      if (dragDistance < 8) {
+        const hit = findHitIsland(e.clientX, e.clientY);
+        if (hit) { if (isAdminMode) { selectedId = hit.id; syncEditorUI(); flyToIsland(hit); } else if (hit.url) { window.open(hit.url, "_blank", "noopener,noreferrer"); showToast(`正在開啟：${hit.name}`); } }
+      }
+    });
+    canvas.addEventListener("wheel", e => { e.preventDefault(); camGoal.active = false; camera.zoom = Math.max(0.55, Math.min(1.95, camera.zoom - e.deltaY * 0.0008)); }, { passive: false });
+    canvas.addEventListener("touchstart", e => { if (e.touches.length === 2) { pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); pinchStartZoom = camera.zoom; } }, { passive: true });
+    canvas.addEventListener("touchmove", e => { if (e.touches.length === 2 && pinchStartDist) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); camera.zoom = Math.max(0.55, Math.min(1.95, pinchStartZoom * (d / pinchStartDist))); } }, { passive: true });
+    canvas.addEventListener("touchend", () => { pinchStartDist = null; }, { passive: true });
+
+    function findHitIsland(mx, my) { for (let i = islandHitRegions.length - 1; i >= 0; i--) if (Math.hypot(mx - islandHitRegions[i].cx, my - islandHitRegions[i].cy) <= islandHitRegions[i].r) return islandHitRegions[i].island; return null; }
+
+    ["auto","sunny","cloudy","overcast","rain"].forEach(m => {
+      document.getElementById("weather_" + m).onclick = () => {
+        weatherMode = m;
+        ["auto","sunny","cloudy","overcast","rain"].forEach(x => document.getElementById("weather_" + x).classList.toggle("active", x === m));
+      };
+    });
+    const seasonMap = { auto: 0, spring: 0, summer: 1, autumn: 2, winter: 3 };
+    Object.keys(seasonMap).forEach(s => {
+      document.getElementById("season_" + s).onclick = () => {
+        seasonMode = s; if (s !== "auto") seasonVal = seasonMap[s];
+        Object.keys(seasonMap).forEach(x => document.getElementById("season_" + x).classList.toggle("active", x === s));
+      };
+    });
+
+    function populateAssetSelects() {
+      const bSel = document.getElementById("inpBuilding");
+      bSel.innerHTML = `<option value="lighthouse">燈塔</option><option value="castle">城堡</option><option value="cabin">小屋</option><option value="tower">塔樓</option><option value="windmill">風車</option><option value="pyramid">金字塔</option><option value="glass">玻璃館</option>`;
+      appData.customBuildings.forEach(b => { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name; bSel.appendChild(o); });
+      const nSel = document.getElementById("inpNature");
+      nSel.innerHTML = `<option value="pine">圓樹</option><option value="rock">礁石</option>`;
+      appData.customNatures.forEach(n => { const o = document.createElement("option"); o.value = n.id; o.textContent = n.name; nSel.appendChild(o); });
+    }
+
+    const elPanel = document.getElementById("editorPanel"), elList = document.getElementById("islandList"), elBadge = document.getElementById("modeBadge");
+    function setMode(admin) {
+      isAdminMode = admin;
+      document.getElementById("btnVisitorMode").classList.toggle("active", !admin);
+      document.getElementById("btnAdminMode").classList.toggle("active", admin);
+      elPanel.classList.toggle("hidden", !admin);
+      elBadge.textContent = admin ? "管理員編輯" : "訪客瀏覽";
+      if (admin) syncEditorUI();
+    }
+    document.getElementById("btnVisitorMode").onclick = () => setMode(false);
+    document.getElementById("btnAdminMode").onclick = () => setMode(true);
+
+    function setTimeBtn(id, auto, val) {
+      ["btnAutoTime","btnDay","btnDusk","btnNight"].forEach(x => document.getElementById(x).classList.toggle("active", x === id));
+      autoTime = auto; if (val !== undefined) timeOfDay = val;
+    }
+    document.getElementById("btnAutoTime").onclick = () => setTimeBtn("btnAutoTime", true);
+    document.getElementById("btnDay").onclick = () => setTimeBtn("btnDay", false, 0.15);
+    document.getElementById("btnDusk").onclick = () => setTimeBtn("btnDusk", false, 0.48);
+    document.getElementById("btnNight").onclick = () => setTimeBtn("btnNight", false, 0.78);
+
+    function getSelectedIsland() { return appData.islands.find(i => i.id === selectedId) || null; }
+    function syncEditorUI() {
+      populateAssetSelects(); elList.innerHTML = "";
+      appData.islands.forEach(isl => {
+        const d = document.createElement("div"); d.className = "island-item" + (isl.id === selectedId ? " selected" : "");
+        d.textContent = isl.name || "未命名島嶼"; d.onclick = () => { selectedId = isl.id; syncEditorUI(); flyToIsland(isl); };
+        elList.appendChild(d);
+      });
+      const cur = getSelectedIsland(); if (!cur) return;
+      document.getElementById("inpName").value = cur.name; document.getElementById("inpUrl").value = cur.url;
+      document.getElementById("inpX").value = cur.x; document.getElementById("valX").textContent = cur.x;
+      document.getElementById("inpZ").value = cur.z; document.getElementById("valZ").textContent = cur.z;
+      document.getElementById("inpSize").value = cur.size; document.getElementById("valSize").textContent = Number(cur.size).toFixed(2);
+      document.getElementById("inpColor").value = cur.color; document.getElementById("inpBuilding").value = cur.building;
+      document.getElementById("inpBColor").value = cur.bColor || "#38bdf8"; document.getElementById("inpNature").value = cur.nature || "pine";
+      document.getElementById("inpRot").value = cur.bRot || 0; document.getElementById("valRot").textContent = `${cur.bRot || 0}°`;
+      document.getElementById("inpTrees").value = cur.trees ?? 3; document.getElementById("valTrees").textContent = cur.trees ?? 3;
+      document.getElementById("inpBX").value = cur.bx || 0; document.getElementById("valBX").textContent = cur.bx || 0;
+      document.getElementById("inpBZ").value = cur.bz || 0; document.getElementById("valBZ").textContent = cur.bz || 0;
+    }
+    function bindField(id, prop, isNum = false, labelId = null, suffix = "") {
+      document.getElementById(id).addEventListener("input", e => {
+        const cur = getSelectedIsland(); if (!cur) return;
+        cur[prop] = isNum ? Number(e.target.value) : e.target.value;
+        if (labelId) document.getElementById(labelId).textContent = prop === "size" ? Number(e.target.value).toFixed(2) : e.target.value + suffix;
+        saveData();
+        if (prop === "name") { const item = elList.querySelector(".selected"); if (item) item.textContent = cur.name || "未命名島嶼"; }
+      });
+    }
+    bindField("inpName","name"); bindField("inpUrl","url"); bindField("inpX","x",true,"valX"); bindField("inpZ","z",true,"valZ");
+    bindField("inpSize","size",true,"valSize"); bindField("inpColor","color"); bindField("inpBuilding","building"); bindField("inpBColor","bColor");
+    bindField("inpNature","nature"); bindField("inpRot","bRot",true,"valRot","°"); bindField("inpTrees","trees",true,"valTrees");
+    bindField("inpBX","bx",true,"valBX"); bindField("inpBZ","bz",true,"valBZ");
+
+    document.getElementById("btnAddIsland").onclick = () => {
+      const n = { id: "isl_" + Date.now(), name: `新島嶼 ${appData.islands.length + 1}`, url: "https://example.com", x: Math.round((Math.random()-0.5)*260), z: Math.round((Math.random()-0.5)*200), size: 1.0, color: "#4ade80", building: "glass", bColor: "#38bdf8", nature: "pine", bRot: 0, bx: 0, bz: 0, trees: 3 };
+      appData.islands.push(n); selectedId = n.id; saveData(); syncEditorUI(); flyToIsland(n); showToast("已新增並聚焦！");
+    };
+    document.getElementById("btnDeleteIsland").onclick = () => {
+      const cur = getSelectedIsland(); if (!cur || !confirm(`確定要刪除「${cur.name}」嗎？`)) return;
+      appData.islands = appData.islands.filter(i => i.id !== cur.id); selectedId = appData.islands[0]?.id || null;
+      saveData(); syncEditorUI(); resetCamera(); showToast("已刪除島嶼");
+    };
+
+    document.getElementById("btnDownloadSampleAsset").onclick = () => {
+      const sample = { buildings: [{ id: "cyber_arch", name: "賽博拱門", parts: [{ x:-12,y:0,z:0,w:8,h:32,d:10,color:"#ec4899" },{ x:12,y:0,z:0,w:8,h:32,d:10,color:"#ec4899" },{ x:0,y:28,z:0,w:32,h:8,d:12,color:"#8b5cf6" }] }], natures: [{ id: "maple_tree", name: "秋楓紅樹", trunkColor: "#5c4033", crownColor: "#ea580c" }] };
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(sample, null, 2)], { type: "application/json" })); a.download = "custom-assets-sample.json"; a.click();
+    };
+    document.getElementById("btnImportAsset").onclick = () => document.getElementById("fileImportAsset").click();
+    document.getElementById("fileImportAsset").onchange = e => {
+      const file = e.target.files[0]; if (!file) return;
+      const r = new FileReader(); r.onload = ev => {
+        try {
+          const pkg = JSON.parse(ev.target.result); let c = 0;
+          (pkg.buildings || []).forEach(b => { if (b.id && b.name && Array.isArray(b.parts)) { appData.customBuildings = appData.customBuildings.filter(x => x.id !== b.id); appData.customBuildings.push(b); c++; } });
+          (pkg.natures || []).forEach(n => { if (n.id && n.name) { appData.customNatures = appData.customNatures.filter(x => x.id !== n.id); appData.customNatures.push(n); c++; } });
+          if (!c) throw new Error(); saveData(); syncEditorUI(); showToast(`成功匯入 ${c} 個自訂物件！`);
+        } catch { alert("匯入失敗：請確認 JSON 格式。"); }
+      }; r.readAsText(file); e.target.value = "";
+    };
+
+    document.getElementById("btnExportJSON").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" })); a.download = "hex-islands-config-v5.json"; a.click(); showToast("已匯出 JSON"); };
+    document.getElementById("btnImportJSON").onclick = () => document.getElementById("fileImport").click();
+    document.getElementById("fileImport").onchange = e => {
+      const file = e.target.files[0]; if (!file) return;
+      const r = new FileReader(); r.onload = ev => {
+        try { const p = JSON.parse(ev.target.result); if (!Array.isArray(p.islands)) throw new Error(); appData = p; selectedId = appData.islands[0]?.id || null; saveData(); syncEditorUI(); resetCamera(); showToast("匯入成功！"); } catch { alert("匯入失敗"); }
+      }; r.readAsText(file); e.target.value = "";
+    };
+    document.getElementById("btnExportHTML").onclick = () => {
+      let html = document.documentElement.outerHTML.replace(/const DEFAULT_DATA = [\s\S]*?\n    \};/, `const DEFAULT_DATA = ${JSON.stringify(appData)};`);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["<!DOCTYPE html>\n" + html], { type: "text/html;charset=utf-8" })); a.download = "hex-islands-published-v5.html"; a.click(); showToast("已匯出獨立訪客網頁！");
+    };
+
+    syncEditorUI(); requestAnimationFrame(render);
+  </script>
+
+</body></html>
